@@ -317,12 +317,16 @@ pub struct LiteRtLmLogSeverity(pub ::std::os::raw::c_int);
 unsafe extern "C-unwind" {
     pub fn litert_lm_set_min_log_level(level: LiteRtLmLogSeverity) -> LiteRtLmStatusCode;
 }
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeText: LiteRtLmInputDataType = 0;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeImage: LiteRtLmInputDataType = 1;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeImageEnd: LiteRtLmInputDataType = 2;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeAudio: LiteRtLmInputDataType = 3;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeAudioEnd: LiteRtLmInputDataType = 4;
-pub type LiteRtLmInputDataType = ::std::os::raw::c_int;
+impl LiteRtLmInputDataType {
+    pub const kLiteRtLmInputDataTypeText: LiteRtLmInputDataType = LiteRtLmInputDataType(0);
+    pub const kLiteRtLmInputDataTypeImage: LiteRtLmInputDataType = LiteRtLmInputDataType(1);
+    pub const kLiteRtLmInputDataTypeImageEnd: LiteRtLmInputDataType = LiteRtLmInputDataType(2);
+    pub const kLiteRtLmInputDataTypeAudio: LiteRtLmInputDataType = LiteRtLmInputDataType(3);
+    pub const kLiteRtLmInputDataTypeAudioEnd: LiteRtLmInputDataType = LiteRtLmInputDataType(4);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct LiteRtLmInputDataType(pub ::std::os::raw::c_int);
 unsafe extern "C-unwind" {
     pub fn litert_lm_input_data_create(
         type_: LiteRtLmInputDataType,

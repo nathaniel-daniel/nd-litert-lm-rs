@@ -3,10 +3,13 @@ use crate::Error;
 use crate::LiteRtLmStatusCode;
 use nd_litert_lm_sys::LiteRtLmEmbeddingEngine;
 use nd_litert_lm_sys::LiteRtLmEmbeddingEngineSettings;
+use nd_litert_lm_sys::LiteRtLmEmbeddingOptions;
 use nd_litert_lm_sys::litert_lm_embedding_engine_create;
 use nd_litert_lm_sys::litert_lm_embedding_engine_delete;
 use nd_litert_lm_sys::litert_lm_embedding_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_embedding_engine_settings_delete;
+use nd_litert_lm_sys::litert_lm_embedding_options_create;
+use nd_litert_lm_sys::litert_lm_embedding_options_delete;
 use std::ffi::CString;
 use std::mem::MaybeUninit;
 use std::path::Path;
@@ -60,6 +63,32 @@ impl EmbeddingEngineSettings {
 impl Drop for EmbeddingEngineSettings {
     fn drop(&mut self) {
         unsafe { litert_lm_embedding_engine_settings_delete(self.ptr) }
+    }
+}
+
+#[derive(Debug)]
+pub struct EmbeddingOptions {
+    ptr: *mut LiteRtLmEmbeddingOptions,
+}
+
+impl EmbeddingOptions {
+    pub fn new() -> Result<Self, Error> {
+        let mut options: MaybeUninit<*mut LiteRtLmEmbeddingOptions> = MaybeUninit::zeroed();
+        let code = unsafe { litert_lm_embedding_options_create(options.as_mut_ptr()) };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+        let ptr = unsafe { options.assume_init() };
+
+        Ok(Self { ptr })
+    }
+}
+
+impl Drop for EmbeddingOptions {
+    fn drop(&mut self) {
+        unsafe {
+            litert_lm_embedding_options_delete(self.ptr);
+        }
     }
 }
 

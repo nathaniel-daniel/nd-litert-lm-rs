@@ -2,6 +2,8 @@ use crate::Backend;
 use crate::Error;
 use nd_litert_lm_sys::LiteRtLmEngine;
 use nd_litert_lm_sys::LiteRtLmEngineSettings;
+use nd_litert_lm_sys::LiteRtLmInputData;
+use nd_litert_lm_sys::LiteRtLmInputDataType;
 use nd_litert_lm_sys::LiteRtLmStatusCode;
 use nd_litert_lm_sys::litert_lm_engine_create;
 use nd_litert_lm_sys::litert_lm_engine_delete;
@@ -9,9 +11,54 @@ use nd_litert_lm_sys::litert_lm_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_engine_settings_delete;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_max_num_tokens;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_num_threads;
+use nd_litert_lm_sys::litert_lm_input_data_create;
+use nd_litert_lm_sys::litert_lm_input_data_delete;
 use std::ffi::CString;
 use std::mem::MaybeUninit;
+use std::os::raw::c_void;
 use std::path::Path;
+
+#[derive(Debug)]
+pub struct InputData {
+    ptr: *mut LiteRtLmInputData,
+}
+
+impl InputData {
+    fn new(data_type: LiteRtLmInputDataType, data: &[u8]) -> Result<Self, Error> {
+        let mut input_data: MaybeUninit<*mut LiteRtLmInputData> = MaybeUninit::zeroed();
+        let code = unsafe {
+            litert_lm_input_data_create(
+                data_type,
+                data.as_ptr().cast::<c_void>(),
+                data.len(),
+                input_data.as_mut_ptr(),
+            )
+        };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+        let ptr = unsafe { input_data.assume_init() };
+
+        Ok(Self { ptr })
+    }
+
+    pub fn new_text(text: &str) -> Result<Self, Error> {
+        Self::new(
+            LiteRtLmInputDataType::kLiteRtLmInputDataTypeText,
+            text.as_bytes(),
+        )
+    }
+
+    pub fn new_image(image: &[u8]) -> Result<Self, Error> {
+        Self::new(LiteRtLmInputDataType::kLiteRtLmInputDataTypeImage, image)
+    }
+}
+
+impl Drop for InputData {
+    fn drop(&mut self) {
+        unsafe { litert_lm_input_data_delete(self.ptr) }
+    }
+}
 
 #[derive(Debug)]
 pub struct EngineSettings {
