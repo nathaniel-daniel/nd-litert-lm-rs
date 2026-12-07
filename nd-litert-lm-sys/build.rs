@@ -2,9 +2,9 @@ use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
 
-const URL: &str = "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.19.1/litert_lm_c_api-1.0.0.zip";
-const ZIP_FILE_NAME: &str = "litert_lm_c_api-1.0.0.zip";
-const UNZIPPED_FILE_NAME: &str = "litert_lm_c_api-1.0.0";
+const URL: &str = "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.20.1/litert_lm_c_api-1.1.0.zip";
+const ZIP_FILE_NAME: &str = "litert_lm_c_api-1.1.0.zip";
+const UNZIPPED_FILE_NAME: &str = "litert_lm_c_api-1.1.0";
 
 fn main() {
     let out_dir = std::env::var_os("OUT_DIR").expect("Missing OUT_DIR");
