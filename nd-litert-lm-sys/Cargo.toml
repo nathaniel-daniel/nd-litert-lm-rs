@@ -9,5 +9,5 @@ license = "MIT OR Apache-2.0"
 
 
 [build-dependencies]
-ureq = "3.5.2"
-zip = "9.6.0"
+ureq = "3.6.0"
+zip = "9.9.0"

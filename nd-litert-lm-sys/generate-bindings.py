@@ -2,10 +2,16 @@ import requests
 import os
 import zipfile
 import subprocess
+from urllib.parse import urlparse
 
-URL = "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.19.1/litert_lm_c_api-1.0.0.zip"
-ZIP_FILE_NAME = "litert_lm_c_api-1.0.0.zip"
-UNZIPPED_FILE_NAME = "litert_lm_c_api-1.0.0"
+def get_file_name_from_url(url: str) -> str:
+    parsed = urlparse(url)
+    path_components = parsed.path.removeprefix("/").split("/")
+    return path_components[-1]
+
+URL = "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.20.1/litert_lm_c_api-1.1.0.zip"
+ZIP_FILE_NAME = get_file_name_from_url(URL)
+UNZIPPED_FILE_NAME = ZIP_FILE_NAME.removesuffix(".zip")
 TEMP = "temp"
 
 

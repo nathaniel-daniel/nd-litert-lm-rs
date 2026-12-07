@@ -7,6 +7,7 @@ use nd_litert_lm_sys::litert_lm_engine_delete;
 use nd_litert_lm_sys::litert_lm_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_engine_settings_delete;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_max_num_tokens;
+use nd_litert_lm_sys::litert_lm_engine_settings_set_num_threads;
 use std::ffi::CStr;
 use std::ffi::CString;
 use std::mem::MaybeUninit;
@@ -88,6 +89,18 @@ impl EngineSettings {
 
         let code =
             unsafe { litert_lm_engine_settings_set_max_num_tokens(self.ptr, max_num_tokens) };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+
+        Ok(())
+    }
+
+    /// Set the number of cpu threads.
+    pub fn set_num_threads(&self, num_threads: u32) -> Result<(), Error> {
+        let num_threads = i32::try_from(num_threads)
+            .map_err(|error| Error::custom_with_error("num_threads must be positive", error))?;
+        let code = unsafe { litert_lm_engine_settings_set_num_threads(self.ptr, num_threads) };
         if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
             return Err(Error::last_error_clear());
         }
