@@ -1,14 +1,13 @@
 mod tools;
 mod util;
 
+use crate::util::get_app_paths;
 use crate::util::get_file_name_from_url;
 use crate::util::read_input;
 use crate::util::read_input_yn;
 use anyhow::Context;
 use anyhow::bail;
 use anyhow::ensure;
-use etcetera::AppStrategy;
-use etcetera::AppStrategyArgs;
 use nd_litert_lm::Conversation;
 use nd_litert_lm::ConversationConfig;
 use nd_litert_lm::ConversationFunctionParameters;
@@ -24,45 +23,13 @@ use nd_litert_lm::EngineSettingsBackend;
 use nd_litert_lm::LogSeverity;
 use nd_litert_lm::ThinkingConfig;
 use nd_litert_lm::get_api_version;
-use once_cell::sync::OnceCell;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
-use std::path::PathBuf;
 
 // const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true";
 const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
-
-#[derive(Debug)]
-struct AppPaths {
-    #[expect(dead_code)]
-    data_dir: PathBuf,
-    cache_dir: PathBuf,
-}
-
-fn get_app_paths() -> anyhow::Result<&'static AppPaths> {
-    static APP_PATHS: OnceCell<AppPaths> = OnceCell::new();
-    APP_PATHS.get_or_try_init(|| {
-        let strategy = etcetera::choose_app_strategy(AppStrategyArgs {
-            top_level_domain: "".to_string(),
-            author: "".to_string(),
-            app_name: env!("CARGO_PKG_NAME").to_string(),
-        })
-        .context("Failed to locate app directories")?;
-
-        let data_dir = strategy.data_dir();
-        std::fs::create_dir_all(&data_dir).context("Failed to create data dir")?;
-
-        let cache_dir = strategy.cache_dir();
-        std::fs::create_dir_all(&cache_dir).context("Failed to create cache dir")?;
-
-        anyhow::Ok(AppPaths {
-            data_dir,
-            cache_dir,
-        })
-    })
-}
 
 fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()> {
     let path = path.as_ref();
