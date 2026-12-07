@@ -1,15 +1,22 @@
 use crate::Backend;
 use crate::Error;
+use crate::InputData;
 use crate::LiteRtLmStatusCode;
 use nd_litert_lm_sys::LiteRtLmEmbeddingEngine;
 use nd_litert_lm_sys::LiteRtLmEmbeddingEngineSettings;
 use nd_litert_lm_sys::LiteRtLmEmbeddingOptions;
+use nd_litert_lm_sys::LiteRtLmEmbeddingResponse;
+use nd_litert_lm_sys::LiteRtLmInputData;
+use nd_litert_lm_sys::litert_lm_embedding_engine_compute_embedding;
 use nd_litert_lm_sys::litert_lm_embedding_engine_create;
 use nd_litert_lm_sys::litert_lm_embedding_engine_delete;
 use nd_litert_lm_sys::litert_lm_embedding_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_embedding_engine_settings_delete;
 use nd_litert_lm_sys::litert_lm_embedding_options_create;
 use nd_litert_lm_sys::litert_lm_embedding_options_delete;
+use nd_litert_lm_sys::litert_lm_embedding_response_delete;
+use nd_litert_lm_sys::litert_lm_embedding_response_get_size;
+use nd_litert_lm_sys::litert_lm_embedding_response_get_values;
 use std::ffi::CString;
 use std::mem::MaybeUninit;
 use std::path::Path;
@@ -93,6 +100,51 @@ impl Drop for EmbeddingOptions {
 }
 
 #[derive(Debug)]
+pub struct EmbeddingResponse {
+    ptr: *mut LiteRtLmEmbeddingResponse,
+}
+
+impl EmbeddingResponse {
+    pub fn get_size(&self) -> Result<usize, Error> {
+        let mut size: MaybeUninit<usize> = MaybeUninit::zeroed();
+        let code = unsafe { litert_lm_embedding_response_get_size(self.ptr, size.as_mut_ptr()) };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+        let size = unsafe { size.assume_init() };
+        Ok(size)
+    }
+
+    fn get_values(&self) -> Result<*const f32, Error> {
+        let mut values: MaybeUninit<*const f32> = MaybeUninit::zeroed();
+        let code =
+            unsafe { litert_lm_embedding_response_get_values(self.ptr, values.as_mut_ptr()) };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+        let values = unsafe { values.assume_init() };
+        Ok(values)
+    }
+
+    pub fn get_slice(&self) -> Result<&[f32], Error> {
+        let size = self.get_size()?;
+        if size == 0 {
+            return Ok(&[]);
+        }
+        let values = self.get_values()?;
+        assert!(!values.is_null());
+        let slice = unsafe { std::slice::from_raw_parts(values, size) };
+        Ok(slice)
+    }
+}
+
+impl Drop for EmbeddingResponse {
+    fn drop(&mut self) {
+        unsafe { litert_lm_embedding_response_delete(self.ptr) }
+    }
+}
+
+#[derive(Debug)]
 pub struct EmbeddingEngine {
     ptr: *mut LiteRtLmEmbeddingEngine,
 }
@@ -107,6 +159,29 @@ impl EmbeddingEngine {
         let ptr = unsafe { engine.assume_init() };
 
         Ok(Self { ptr })
+    }
+
+    pub fn compute_embedding(
+        &self,
+        inputs: &[InputData],
+        options: &EmbeddingOptions,
+    ) -> Result<EmbeddingResponse, Error> {
+        let mut response: MaybeUninit<*mut LiteRtLmEmbeddingResponse> = MaybeUninit::zeroed();
+        let code = unsafe {
+            litert_lm_embedding_engine_compute_embedding(
+                self.ptr,
+                inputs.as_ptr().cast::<*const LiteRtLmInputData>(),
+                inputs.len(),
+                options.ptr,
+                response.as_mut_ptr(),
+            )
+        };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+        let ptr = unsafe { response.assume_init() };
+
+        Ok(EmbeddingResponse { ptr })
     }
 }
 

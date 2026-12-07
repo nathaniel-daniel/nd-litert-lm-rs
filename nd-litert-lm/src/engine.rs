@@ -19,6 +19,7 @@ use std::os::raw::c_void;
 use std::path::Path;
 
 #[derive(Debug)]
+#[repr(transparent)]
 pub struct InputData {
     ptr: *mut LiteRtLmInputData,
 }

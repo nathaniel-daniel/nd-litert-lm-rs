@@ -17,6 +17,7 @@ pub use self::conversation::ToolProperty as ConversationToolProperty;
 pub use self::embedding_engine::EmbeddingEngine;
 pub use self::embedding_engine::EmbeddingEngineSettings;
 pub use self::embedding_engine::EmbeddingOptions;
+pub use self::embedding_engine::EmbeddingResponse;
 pub use self::engine::Engine;
 pub use self::engine::EngineSettings;
 pub use self::engine::InputData;
