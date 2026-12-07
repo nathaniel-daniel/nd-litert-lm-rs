@@ -44,7 +44,6 @@ pub fn get_file_name_from_url(url: &str) -> anyhow::Result<String> {
 
 #[derive(Debug)]
 pub struct AppPaths {
-    #[expect(dead_code)]
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
 }

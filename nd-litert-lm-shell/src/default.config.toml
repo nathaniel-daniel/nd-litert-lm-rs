@@ -1,0 +1,16 @@
+# Engine settings
+[engine]
+# The model backend.
+# Valid: "cpu", "gpu"
+# Default: "cpu"
+# backend = "gpu"
+
+# The vision backend.
+# Valid: "cpu", "gpu"
+# Default: "cpu"
+# backend = "gpu"
+
+# The audio backend.
+# Valid: "cpu", "gpu"
+# Default: "cpu"
+# backend = "gpu"
