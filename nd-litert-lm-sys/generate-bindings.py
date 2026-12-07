@@ -55,6 +55,8 @@ def main() -> None:
             "LiteRtLmStatusCode",
             "--newtype-enum",
             "LiteRtLmLogSeverity",
+            "--newtype-enum",
+            "LiteRtLmInputDataType",
             "--override-abi",
             "litert_lm_.*=C-unwind",
             "-o",

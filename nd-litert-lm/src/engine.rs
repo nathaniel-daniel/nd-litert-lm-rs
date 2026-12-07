@@ -1,6 +1,9 @@
+use crate::Backend;
 use crate::Error;
 use nd_litert_lm_sys::LiteRtLmEngine;
 use nd_litert_lm_sys::LiteRtLmEngineSettings;
+use nd_litert_lm_sys::LiteRtLmInputData;
+use nd_litert_lm_sys::LiteRtLmInputDataType;
 use nd_litert_lm_sys::LiteRtLmStatusCode;
 use nd_litert_lm_sys::litert_lm_engine_create;
 use nd_litert_lm_sys::litert_lm_engine_delete;
@@ -8,23 +11,53 @@ use nd_litert_lm_sys::litert_lm_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_engine_settings_delete;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_max_num_tokens;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_num_threads;
-use std::ffi::CStr;
+use nd_litert_lm_sys::litert_lm_input_data_create;
+use nd_litert_lm_sys::litert_lm_input_data_delete;
 use std::ffi::CString;
 use std::mem::MaybeUninit;
+use std::os::raw::c_void;
 use std::path::Path;
 
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
-pub enum EngineSettingsBackend {
-    Cpu,
-    Gpu,
+#[derive(Debug)]
+#[repr(transparent)]
+pub struct InputData {
+    ptr: *mut LiteRtLmInputData,
 }
 
-impl EngineSettingsBackend {
-    fn as_cstr(self) -> &'static CStr {
-        match self {
-            Self::Cpu => c"cpu",
-            Self::Gpu => c"gpu",
+impl InputData {
+    fn new(data_type: LiteRtLmInputDataType, data: &[u8]) -> Result<Self, Error> {
+        let mut input_data: MaybeUninit<*mut LiteRtLmInputData> = MaybeUninit::zeroed();
+        let code = unsafe {
+            litert_lm_input_data_create(
+                data_type,
+                data.as_ptr().cast::<c_void>(),
+                data.len(),
+                input_data.as_mut_ptr(),
+            )
+        };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
         }
+        let ptr = unsafe { input_data.assume_init() };
+
+        Ok(Self { ptr })
+    }
+
+    pub fn new_text(text: &str) -> Result<Self, Error> {
+        Self::new(
+            LiteRtLmInputDataType::kLiteRtLmInputDataTypeText,
+            text.as_bytes(),
+        )
+    }
+
+    pub fn new_image(image: &[u8]) -> Result<Self, Error> {
+        Self::new(LiteRtLmInputDataType::kLiteRtLmInputDataTypeImage, image)
+    }
+}
+
+impl Drop for InputData {
+    fn drop(&mut self) {
+        unsafe { litert_lm_input_data_delete(self.ptr) }
     }
 }
 
@@ -45,9 +78,9 @@ impl EngineSettings {
     /// Panics if `model_path` has an interior NUL.
     pub fn new<P>(
         model_path: P,
-        backend: EngineSettingsBackend,
-        vision_backend: Option<EngineSettingsBackend>,
-        audio_backend: Option<EngineSettingsBackend>,
+        backend: Backend,
+        vision_backend: Option<Backend>,
+        audio_backend: Option<Backend>,
     ) -> Result<Self, Error>
     where
         P: AsRef<Path>,

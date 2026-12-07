@@ -317,12 +317,16 @@ pub struct LiteRtLmLogSeverity(pub ::std::os::raw::c_int);
 unsafe extern "C-unwind" {
     pub fn litert_lm_set_min_log_level(level: LiteRtLmLogSeverity) -> LiteRtLmStatusCode;
 }
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeText: LiteRtLmInputDataType = 0;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeImage: LiteRtLmInputDataType = 1;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeImageEnd: LiteRtLmInputDataType = 2;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeAudio: LiteRtLmInputDataType = 3;
-pub const LiteRtLmInputDataType_kLiteRtLmInputDataTypeAudioEnd: LiteRtLmInputDataType = 4;
-pub type LiteRtLmInputDataType = ::std::os::raw::c_int;
+impl LiteRtLmInputDataType {
+    pub const kLiteRtLmInputDataTypeText: LiteRtLmInputDataType = LiteRtLmInputDataType(0);
+    pub const kLiteRtLmInputDataTypeImage: LiteRtLmInputDataType = LiteRtLmInputDataType(1);
+    pub const kLiteRtLmInputDataTypeImageEnd: LiteRtLmInputDataType = LiteRtLmInputDataType(2);
+    pub const kLiteRtLmInputDataTypeAudio: LiteRtLmInputDataType = LiteRtLmInputDataType(3);
+    pub const kLiteRtLmInputDataTypeAudioEnd: LiteRtLmInputDataType = LiteRtLmInputDataType(4);
+}
+#[repr(transparent)]
+#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
+pub struct LiteRtLmInputDataType(pub ::std::os::raw::c_int);
 unsafe extern "C-unwind" {
     pub fn litert_lm_input_data_create(
         type_: LiteRtLmInputDataType,
@@ -1129,5 +1133,238 @@ unsafe extern "C-unwind" {
     pub fn litert_lm_conversation_get_token_count(
         conversation: *mut LiteRtLmConversation,
         out_count: *mut usize,
+    ) -> LiteRtLmStatusCode;
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct LiteRtLmEmbeddingEngine {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct LiteRtLmEmbeddingEngineSettings {
+    _unused: [u8; 0],
+}
+pub const LiteRtLmInputOverflowStrategy_kLiteRtLmInputOverflowStrategyChunkAndAverage:
+    LiteRtLmInputOverflowStrategy = 0;
+pub const LiteRtLmInputOverflowStrategy_kLiteRtLmInputOverflowStrategyTruncate:
+    LiteRtLmInputOverflowStrategy = 1;
+pub const LiteRtLmInputOverflowStrategy_kLiteRtLmInputOverflowStrategyError:
+    LiteRtLmInputOverflowStrategy = 2;
+pub type LiteRtLmInputOverflowStrategy = ::std::os::raw::c_int;
+#[repr(C)]
+#[derive(Debug)]
+pub struct LiteRtLmEmbeddingOptions {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct LiteRtLmEmbeddingResponse {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug)]
+pub struct LiteRtLmEmbeddingResponses {
+    _unused: [u8; 0],
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_create(
+        model_path: *const ::std::os::raw::c_char,
+        backend_str: *const ::std::os::raw::c_char,
+        vision_backend_str: *const ::std::os::raw::c_char,
+        audio_backend_str: *const ::std::os::raw::c_char,
+        out_settings: *mut *mut LiteRtLmEmbeddingEngineSettings,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_delete(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+    );
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_num_threads(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        num_threads: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_audio_num_threads(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        num_threads: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_cache_dir(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        cache_dir: *const ::std::os::raw::c_char,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_litert_dispatch_lib_dir(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        lib_dir: *const ::std::os::raw::c_char,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_vision_litert_dispatch_lib_dir(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        lib_dir: *const ::std::os::raw::c_char,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_audio_litert_dispatch_lib_dir(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        lib_dir: *const ::std::os::raw::c_char,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_max_input_length(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        max_input_length: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_min_input_length(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        min_input_length: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_vision_tokens_per_image(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        vision_tokens_per_image: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_settings_set_activation_data_type(
+        settings: *mut LiteRtLmEmbeddingEngineSettings,
+        activation_data_type: LiteRtLmActivationDataType,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_create(
+        out_options: *mut *mut LiteRtLmEmbeddingOptions,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_delete(options: *mut LiteRtLmEmbeddingOptions);
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_set_normalize(
+        options: *mut LiteRtLmEmbeddingOptions,
+        normalize: bool,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_get_normalize(
+        options: *const LiteRtLmEmbeddingOptions,
+        out_normalize: *mut bool,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_set_insert_special_tokens(
+        options: *mut LiteRtLmEmbeddingOptions,
+        insert_special_tokens: bool,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_get_insert_special_tokens(
+        options: *const LiteRtLmEmbeddingOptions,
+        out_insert_special_tokens: *mut bool,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_set_input_overflow_strategy(
+        options: *mut LiteRtLmEmbeddingOptions,
+        strategy: LiteRtLmInputOverflowStrategy,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_get_input_overflow_strategy(
+        options: *const LiteRtLmEmbeddingOptions,
+        out_strategy: *mut LiteRtLmInputOverflowStrategy,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_set_output_size(
+        options: *mut LiteRtLmEmbeddingOptions,
+        output_size: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_get_output_size(
+        options: *const LiteRtLmEmbeddingOptions,
+        out_output_size: *mut ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_set_vision_tokens_per_image(
+        options: *mut LiteRtLmEmbeddingOptions,
+        vision_tokens_per_image: ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_options_get_vision_tokens_per_image(
+        options: *const LiteRtLmEmbeddingOptions,
+        out_vision_tokens_per_image: *mut ::std::os::raw::c_int,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_response_delete(response: *mut LiteRtLmEmbeddingResponse);
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_response_get_size(
+        response: *const LiteRtLmEmbeddingResponse,
+        out_size: *mut usize,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_response_get_values(
+        response: *const LiteRtLmEmbeddingResponse,
+        out_values: *mut *const f32,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_responses_delete(responses: *mut LiteRtLmEmbeddingResponses);
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_responses_get_size(
+        responses: *const LiteRtLmEmbeddingResponses,
+        out_size: *mut usize,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_responses_get_at(
+        responses: *const LiteRtLmEmbeddingResponses,
+        index: usize,
+        out_response: *mut *const LiteRtLmEmbeddingResponse,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_create(
+        settings: *const LiteRtLmEmbeddingEngineSettings,
+        out_engine: *mut *mut LiteRtLmEmbeddingEngine,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_delete(engine: *mut LiteRtLmEmbeddingEngine);
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_compute_embedding(
+        engine: *mut LiteRtLmEmbeddingEngine,
+        inputs: *const *const LiteRtLmInputData,
+        num_inputs: usize,
+        options: *const LiteRtLmEmbeddingOptions,
+        out_response: *mut *mut LiteRtLmEmbeddingResponse,
+    ) -> LiteRtLmStatusCode;
+}
+unsafe extern "C-unwind" {
+    pub fn litert_lm_embedding_engine_compute_embedding_batch(
+        engine: *mut LiteRtLmEmbeddingEngine,
+        inputs_batch: *const *const *const LiteRtLmInputData,
+        num_inputs_per_batch: *const usize,
+        batch_size: usize,
+        options: *const LiteRtLmEmbeddingOptions,
+        out_responses: *mut *mut LiteRtLmEmbeddingResponses,
     ) -> LiteRtLmStatusCode;
 }
