@@ -10,6 +10,7 @@ use crate::util::read_input_yn;
 use anyhow::Context;
 use anyhow::bail;
 use anyhow::ensure;
+use nd_litert_lm::Backend;
 use nd_litert_lm::Conversation;
 use nd_litert_lm::ConversationConfig;
 use nd_litert_lm::ConversationFunctionParameters;
@@ -21,7 +22,6 @@ use nd_litert_lm::ConversationTool;
 use nd_litert_lm::ConversationToolProperty;
 use nd_litert_lm::Engine;
 use nd_litert_lm::EngineSettings;
-use nd_litert_lm::EngineSettingsBackend;
 use nd_litert_lm::LogSeverity;
 use nd_litert_lm::ThinkingConfig;
 use nd_litert_lm::get_api_version;
@@ -300,20 +300,20 @@ fn main() -> anyhow::Result<()> {
     println!("Enter system message (Press Enter to skip.):");
     let system_message = read_input()?;
 
-    let backend = config.engine.backend.map(EngineSettingsBackend::from);
+    let backend = config.engine.backend.map(Backend::from);
     let vision_backend = config
         .engine
         .vision_backend
-        .map(EngineSettingsBackend::from)
-        .unwrap_or(EngineSettingsBackend::Cpu);
+        .map(Backend::from)
+        .unwrap_or(Backend::Cpu);
     let audio_backend = config
         .engine
         .audio_backend
-        .map(EngineSettingsBackend::from)
-        .unwrap_or(EngineSettingsBackend::Cpu);
+        .map(Backend::from)
+        .unwrap_or(Backend::Cpu);
     let engine_settings = EngineSettings::new(
         &model_path,
-        backend.unwrap_or(EngineSettingsBackend::Cpu),
+        backend.unwrap_or(Backend::Cpu),
         Some(vision_backend),
         Some(audio_backend),
     )

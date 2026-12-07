@@ -1,3 +1,4 @@
+use crate::Backend;
 use crate::Error;
 use nd_litert_lm_sys::LiteRtLmEngine;
 use nd_litert_lm_sys::LiteRtLmEngineSettings;
@@ -8,25 +9,9 @@ use nd_litert_lm_sys::litert_lm_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_engine_settings_delete;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_max_num_tokens;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_num_threads;
-use std::ffi::CStr;
 use std::ffi::CString;
 use std::mem::MaybeUninit;
 use std::path::Path;
-
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
-pub enum EngineSettingsBackend {
-    Cpu,
-    Gpu,
-}
-
-impl EngineSettingsBackend {
-    fn as_cstr(self) -> &'static CStr {
-        match self {
-            Self::Cpu => c"cpu",
-            Self::Gpu => c"gpu",
-        }
-    }
-}
 
 #[derive(Debug)]
 pub struct EngineSettings {
@@ -45,9 +30,9 @@ impl EngineSettings {
     /// Panics if `model_path` has an interior NUL.
     pub fn new<P>(
         model_path: P,
-        backend: EngineSettingsBackend,
-        vision_backend: Option<EngineSettingsBackend>,
-        audio_backend: Option<EngineSettingsBackend>,
+        backend: Backend,
+        vision_backend: Option<Backend>,
+        audio_backend: Option<Backend>,
     ) -> Result<Self, Error>
     where
         P: AsRef<Path>,

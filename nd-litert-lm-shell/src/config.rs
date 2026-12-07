@@ -12,11 +12,11 @@ pub enum EngineBackend {
     Gpu,
 }
 
-impl From<EngineBackend> for nd_litert_lm::EngineSettingsBackend {
+impl From<EngineBackend> for nd_litert_lm::Backend {
     fn from(value: EngineBackend) -> Self {
         match value {
-            EngineBackend::Cpu => nd_litert_lm::EngineSettingsBackend::Cpu,
-            EngineBackend::Gpu => nd_litert_lm::EngineSettingsBackend::Gpu,
+            EngineBackend::Cpu => nd_litert_lm::Backend::Cpu,
+            EngineBackend::Gpu => nd_litert_lm::Backend::Gpu,
         }
     }
 }
