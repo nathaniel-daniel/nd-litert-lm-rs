@@ -1,14 +1,15 @@
+mod config;
 mod tools;
 mod util;
 
+use self::config::Config;
+use crate::util::get_app_paths;
 use crate::util::get_file_name_from_url;
 use crate::util::read_input;
 use crate::util::read_input_yn;
 use anyhow::Context;
 use anyhow::bail;
 use anyhow::ensure;
-use etcetera::AppStrategy;
-use etcetera::AppStrategyArgs;
 use nd_litert_lm::Conversation;
 use nd_litert_lm::ConversationConfig;
 use nd_litert_lm::ConversationFunctionParameters;
@@ -24,45 +25,13 @@ use nd_litert_lm::EngineSettingsBackend;
 use nd_litert_lm::LogSeverity;
 use nd_litert_lm::ThinkingConfig;
 use nd_litert_lm::get_api_version;
-use once_cell::sync::OnceCell;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
-use std::path::PathBuf;
 
 // const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true";
 const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
-
-#[derive(Debug)]
-struct AppPaths {
-    #[expect(dead_code)]
-    data_dir: PathBuf,
-    cache_dir: PathBuf,
-}
-
-fn get_app_paths() -> anyhow::Result<&'static AppPaths> {
-    static APP_PATHS: OnceCell<AppPaths> = OnceCell::new();
-    APP_PATHS.get_or_try_init(|| {
-        let strategy = etcetera::choose_app_strategy(AppStrategyArgs {
-            top_level_domain: "".to_string(),
-            author: "".to_string(),
-            app_name: env!("CARGO_PKG_NAME").to_string(),
-        })
-        .context("Failed to locate app directories")?;
-
-        let data_dir = strategy.data_dir();
-        std::fs::create_dir_all(&data_dir).context("Failed to create data dir")?;
-
-        let cache_dir = strategy.cache_dir();
-        std::fs::create_dir_all(&cache_dir).context("Failed to create cache dir")?;
-
-        anyhow::Ok(AppPaths {
-            data_dir,
-            cache_dir,
-        })
-    })
-}
 
 fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()> {
     let path = path.as_ref();
@@ -130,6 +99,26 @@ fn run_attach_command(
     Ok(())
 }
 
+fn run_config_command(command_parser: &mut CommandParser) -> anyhow::Result<bool> {
+    let arg = command_parser.next_arg()?;
+    match arg {
+        Some("edit") | None => {
+            let app_paths = get_app_paths()?;
+            let config = app_paths.data_dir.join("config.toml");
+            opener::open(config)?;
+
+            println!("Changes require a restart.");
+            println!("Restart? [Y/N]");
+            let yes = read_input_yn()?;
+
+            Ok(yes)
+        }
+        Some(arg) => {
+            bail!("Unknown arg \"{arg}\"");
+        }
+    }
+}
+
 fn run_help_command() {
     let command_info = [
         (
@@ -137,6 +126,7 @@ fn run_help_command() {
             "Attach an image or audio to the next chat.",
         ),
         (".bye", "Exit the program."),
+        (".config", "Open the config."),
         (".disable-thinking", "Disable thinking."),
         (".enable-thinking", "Enable thinking."),
         (".exit", "Exit the program."),
@@ -159,6 +149,7 @@ struct CommandParser<'a> {
 
 impl<'a> CommandParser<'a> {
     fn new(text: &'a str) -> Self {
+        let text = text.trim();
         Self { text }
     }
 
@@ -285,6 +276,8 @@ fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
 }
 
 fn main() -> anyhow::Result<()> {
+    let config = Config::load()?;
+
     let api_version = get_api_version().context("Failed to get api version")?;
     println!("Lite-RT-LM Version: {api_version}");
     nd_litert_lm::set_min_log_level(LogSeverity::Silent)?;
@@ -307,11 +300,22 @@ fn main() -> anyhow::Result<()> {
     println!("Enter system message (Press Enter to skip.):");
     let system_message = read_input()?;
 
+    let backend = config.engine.backend.map(EngineSettingsBackend::from);
+    let vision_backend = config
+        .engine
+        .vision_backend
+        .map(EngineSettingsBackend::from)
+        .unwrap_or(EngineSettingsBackend::Cpu);
+    let audio_backend = config
+        .engine
+        .audio_backend
+        .map(EngineSettingsBackend::from)
+        .unwrap_or(EngineSettingsBackend::Cpu);
     let engine_settings = EngineSettings::new(
         &model_path,
-        EngineSettingsBackend::Cpu,
-        Some(EngineSettingsBackend::Cpu),
-        Some(EngineSettingsBackend::Cpu),
+        backend.unwrap_or(EngineSettingsBackend::Cpu),
+        Some(vision_backend),
+        Some(audio_backend),
     )
     .context("Failed to create engine settings")?;
     engine_settings.set_max_num_tokens(32_768)?;
@@ -362,6 +366,18 @@ fn main() -> anyhow::Result<()> {
             ".bye" | ".exit" | ".quit" => {
                 break;
             }
+            ".config" => match run_config_command(&mut command_parser) {
+                Ok(should_exit) => {
+                    if should_exit {
+                        break;
+                    } else {
+                        continue;
+                    }
+                }
+                Err(error) => {
+                    println!("Error: {error:?}");
+                }
+            },
             ".enable-thinking" => {
                 thinking_config.enable_thinking(true)?;
                 conversation_optional_args.set_thinking_config(&thinking_config)?;

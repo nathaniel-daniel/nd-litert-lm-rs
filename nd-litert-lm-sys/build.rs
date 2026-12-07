@@ -1,22 +1,32 @@
 use std::fs::File;
 use std::io::Write;
+use std::path::Path;
 use std::path::PathBuf;
+use url::Url;
 
-const URL: &str = "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.20.1/litert_lm_c_api-1.1.0.zip";
-const ZIP_FILE_NAME: &str = "litert_lm_c_api-1.1.0.zip";
-const UNZIPPED_FILE_NAME: &str = "litert_lm_c_api-1.1.0";
+const LITERT_LM_URL: &str = "https://github.com/google-ai-edge/LiteRT-LM/releases/download/v0.20.1/litert_lm_c_api-1.1.0.zip";
+const SHADER_COMPILER_URL: &str = "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip";
 
-fn main() {
-    let out_dir = std::env::var_os("OUT_DIR").expect("Missing OUT_DIR");
-    let out_dir = PathBuf::from(out_dir);
+fn get_file_name_from_url(url: &str) -> String {
+    let url = Url::parse(url).expect("Invalid url");
+    let path = url
+        .path_segments()
+        .expect("Missing path")
+        .next_back()
+        .expect("Missing file name");
 
-    let zip_path = out_dir.join(ZIP_FILE_NAME);
+    path.to_string()
+}
+
+fn download_zip(url: &str, out_dir: &Path) -> PathBuf {
+    let zip_file_name = get_file_name_from_url(url);
+    let zip_path = out_dir.join(zip_file_name);
 
     if !zip_path
         .try_exists()
         .expect("Failed to check if zip path exists")
     {
-        let mut reader = ureq::get(URL)
+        let mut reader = ureq::get(url)
             .call()
             .expect("Failed to make request")
             .into_body()
@@ -33,14 +43,18 @@ fn main() {
         drop(file);
     }
 
-    let unzipped_path = out_dir.join(UNZIPPED_FILE_NAME);
+    zip_path
+}
+
+fn unzip(zip_path: &Path) -> PathBuf {
+    let unzipped_path = zip_path.with_extension("");
     if !unzipped_path
         .try_exists()
         .expect("Failed to check if unzipped path exists")
     {
         let temp_unzipped_path = unzipped_path.with_added_extension("temp");
 
-        let mut file = File::open(&zip_path).expect("Failed to open zip file");
+        let mut file = File::open(zip_path).expect("Failed to open zip file");
         {
             let mut zip = zip::ZipArchive::new(&mut file).expect("Failed to reat zip file");
             zip.extract(&temp_unzipped_path).expect("Failed to extract");
@@ -50,6 +64,16 @@ fn main() {
         std::fs::rename(&temp_unzipped_path, &unzipped_path)
             .expect("Failed to rename temp unzipped path");
     }
+
+    unzipped_path
+}
+
+fn main() {
+    let out_dir = std::env::var_os("OUT_DIR").expect("Missing OUT_DIR");
+    let out_dir = PathBuf::from(out_dir);
+
+    let zip_path = download_zip(LITERT_LM_URL, &out_dir);
+    let unzipped_path = unzip(&zip_path);
 
     let target = std::env::var("TARGET").expect("Missing TARGET");
     let lib_path = unzipped_path.join("lib");
@@ -107,4 +131,40 @@ fn main() {
         }
     }
     println!("cargo::rerun-if-changed={}", out_dll_path.display());
+
+    if cfg!(windows) {
+        let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").expect("Missing target arch");
+
+        let zip_path = download_zip(SHADER_COMPILER_URL, &out_dir);
+        let unzipped_path = unzip(&zip_path);
+
+        let mut dll_path = unzipped_path.join("bin");
+        let arch = match target_arch.as_str() {
+            "x86" => "x86",
+            "x86_64" => "x64",
+            "aarch64" => "arm64",
+            _ => panic!("Unsupported arch \"{target_arch}\""),
+        };
+        dll_path = dll_path.join(arch);
+        dll_path = dll_path.join("dxcompiler.dll");
+
+        let dll_name = dll_path.file_name().expect("Missing file name");
+        let out_dll_path = target_dir.join(dll_name);
+
+        if !out_dll_path
+            .try_exists()
+            .expect("Failed to check if dll path exists")
+        {
+            #[expect(clippy::collapsible_if)]
+            if let Err(error) = std::fs::copy(&dll_path, &out_dll_path) {
+                panic!(
+                    "Failed to copy dll from \"{}\" to \"{}\": {}",
+                    dll_path.display(),
+                    out_dll_path.display(),
+                    error
+                );
+            }
+        }
+        println!("cargo::rerun-if-changed={}", out_dll_path.display());
+    }
 }
