@@ -26,6 +26,7 @@ use nd_litert_lm::ConversationToolProperty;
 use nd_litert_lm::Engine;
 use nd_litert_lm::EngineSettings;
 use nd_litert_lm::LogSeverity;
+use nd_litert_lm::ThinkingConfig;
 use nd_litert_lm::get_api_version;
 use std::collections::HashMap;
 use std::fs::File;
@@ -277,6 +278,9 @@ fn main_loop() -> anyhow::Result<bool> {
         conversation_config.set_system_message(system_message.as_str())?;
         println!("System prompt set.");
     }
+    let thinking_config = ThinkingConfig::new()?;
+    thinking_config.enable_thinking(context.enable_thinking)?;
+    conversation_config.set_thinking_config(&thinking_config)?;
     set_tools(&conversation_config)?;
     let conversation = Conversation::new(&engine, &conversation_config)
         .context("Failed to create conversation")?;
