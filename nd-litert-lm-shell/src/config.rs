@@ -10,6 +10,9 @@ pub enum EngineBackend {
 
     #[serde(rename = "gpu")]
     Gpu,
+
+    #[serde(rename = "npu")]
+    Npu,
 }
 
 impl From<EngineBackend> for nd_litert_lm::Backend {
@@ -17,12 +20,16 @@ impl From<EngineBackend> for nd_litert_lm::Backend {
         match value {
             EngineBackend::Cpu => nd_litert_lm::Backend::Cpu,
             EngineBackend::Gpu => nd_litert_lm::Backend::Gpu,
+            EngineBackend::Npu => nd_litert_lm::Backend::Npu,
         }
     }
 }
 
 #[derive(Debug, Default, serde::Deserialize)]
 pub struct EngineConfig {
+    #[serde(default, rename = "model-url")]
+    pub model_url: Option<String>,
+
     #[serde(default)]
     pub backend: Option<EngineBackend>,
 

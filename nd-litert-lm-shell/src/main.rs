@@ -31,7 +31,7 @@ use std::io::Write;
 use std::path::Path;
 
 // const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true";
-const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
+const DEFAULT_MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
 
 fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()> {
     let path = path.as_ref();
@@ -275,15 +275,20 @@ fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn main() -> anyhow::Result<()> {
+fn main_loop() -> anyhow::Result<bool> {
     let config = Config::load()?;
 
     let api_version = get_api_version().context("Failed to get api version")?;
     println!("Lite-RT-LM Version: {api_version}");
     nd_litert_lm::set_min_log_level(LogSeverity::Silent)?;
 
+    let model_url = config
+        .engine
+        .model_url
+        .as_deref()
+        .unwrap_or(DEFAULT_MODEL_URL);
     let app_paths = get_app_paths()?;
-    let model_file_name = get_file_name_from_url(MODEL_URL)?;
+    let model_file_name = get_file_name_from_url(model_url)?;
     let model_path = app_paths.cache_dir.join(&model_file_name);
     if !model_path.try_exists()? {
         println!("Model \"{model_file_name}\" has not been downloaded yet.");
@@ -291,10 +296,10 @@ fn main() -> anyhow::Result<()> {
         let yes = read_input_yn()?;
         if !yes {
             println!("Exiting...");
-            return Ok(());
+            return Ok(false);
         }
 
-        download_to_path_cli(MODEL_URL, &model_path).context("Failed to download model")?;
+        download_to_path_cli(model_url, &model_path).context("Failed to download model")?;
     }
 
     println!("Enter system message (Press Enter to skip.):");
@@ -367,9 +372,9 @@ fn main() -> anyhow::Result<()> {
                 break;
             }
             ".config" => match run_config_command(&mut command_parser) {
-                Ok(should_exit) => {
-                    if should_exit {
-                        break;
+                Ok(should_restart) => {
+                    if should_restart {
+                        return Ok(true);
                     } else {
                         continue;
                     }
@@ -409,7 +414,12 @@ fn main() -> anyhow::Result<()> {
                 println!("Thinking will be shown.");
                 continue;
             }
-            _ => {}
+            _ => {
+                if command_name.starts_with('.') {
+                    println!("Unknown command \"{command_name}\"");
+                    continue;
+                }
+            }
         }
 
         let mut content = Vec::with_capacity(3);
@@ -530,6 +540,17 @@ fn main() -> anyhow::Result<()> {
         }
     }
     println!("Exiting...");
+
+    Ok(false)
+}
+
+fn main() -> anyhow::Result<()> {
+    loop {
+        let restart = main_loop()?;
+        if !restart {
+            break;
+        }
+    }
 
     Ok(())
 }
