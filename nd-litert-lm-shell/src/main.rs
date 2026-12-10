@@ -121,28 +121,6 @@ fn run_config_command(command_parser: &mut CommandParser) -> anyhow::Result<bool
     }
 }
 
-fn run_help_command() {
-    let command_info = [
-        (
-            ".attach <path>",
-            "Attach an image or audio to the next chat.",
-        ),
-        (".bye", "Exit the program."),
-        (".config", "Open the config."),
-        (".exit", "Exit the program."),
-        (".help", "Get help about various commands."),
-        (".thinking", "Show the current thinking settings."),
-        (".thinking hide", "Hide thought process from the user."),
-        (".thinking show", "Show thought process to the user."),
-        (".quit", "Exit the program."),
-    ];
-
-    println!("Help");
-    for (name, desc) in command_info {
-        println!("{name}: {desc}");
-    }
-}
-
 fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
     conversation_config.set_tools(&[
         ConversationTool {
@@ -203,9 +181,40 @@ fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
     Ok(())
 }
 
+type CommandFunc = for<'a> fn(&'a mut AppContext, &'a mut CommandParser<'a>) -> anyhow::Result<()>;
+
+struct CommandRegistry {
+    commands: HashMap<&'static str, CommandFunc>,
+}
+
+impl CommandRegistry {
+    fn new() -> Self {
+        Self {
+            commands: HashMap::new(),
+        }
+    }
+
+    fn add_command(&mut self, names: &[&'static str], func: CommandFunc) -> anyhow::Result<()> {
+        for name in names {
+            ensure!(name.chars().all(|c| c.is_lowercase()));
+            let old_command = self.commands.insert(name, func);
+            ensure!(old_command.is_none());
+        }
+        Ok(())
+    }
+
+    fn get_command(&self, name: &str) -> Option<CommandFunc> {
+        self.commands.get(name).copied()
+    }
+}
+
 fn main_loop() -> anyhow::Result<bool> {
     let config = Config::load()?;
     let mut context = AppContext::new(&config)?;
+
+    let mut command_registry = CommandRegistry::new();
+    command_registry.add_command(&["help"], crate::commands::help)?;
+    command_registry.add_command(&["thinking"], crate::commands::thinking)?;
 
     let api_version = get_api_version().context("Failed to get api version")?;
     println!("Lite-RT-LM Version: {api_version}");
@@ -287,57 +296,65 @@ fn main_loop() -> anyhow::Result<bool> {
 
     let mut image_attachment = None;
     let mut audio_attachment = None;
-    run_help_command();
+    crate::commands::help(&mut context, &mut CommandParser::new(""))?;
     loop {
         print!("> ");
         std::io::stdout().flush()?;
         let input = read_input()?;
-        let mut command_parser = CommandParser::new(input.trim());
-        let command_name = command_parser.next_command().unwrap_or("").to_lowercase();
-        match command_name.as_str() {
-            ".attach" => {
-                match run_attach_command(
-                    &mut command_parser,
-                    &mut image_attachment,
-                    &mut audio_attachment,
-                ) {
-                    Ok(()) => {}
+
+        if let Some(input) = input.trim().strip_prefix('.') {
+            let mut command_parser = CommandParser::new(input);
+            let command_name = command_parser
+                .next_command()
+                .context("Missing command name")?
+                .to_lowercase();
+
+            if let Some(command) = command_registry.get_command(&command_name) {
+                match command(&mut context, &mut command_parser) {
+                    Ok(()) => {
+                        continue;
+                    }
                     Err(error) => {
                         println!("Error: {error:?}");
-                    }
-                }
-
-                continue;
-            }
-            ".bye" | ".exit" | ".quit" => {
-                break;
-            }
-            ".config" => match run_config_command(&mut command_parser) {
-                Ok(should_restart) => {
-                    if should_restart {
-                        return Ok(true);
-                    } else {
                         continue;
                     }
                 }
-                Err(error) => {
-                    println!("Error: {error:?}");
-                }
-            },
-            ".help" => {
-                run_help_command();
+            }
 
-                continue;
-            }
-            ".thinking" => {
-                if let Err(error) = self::commands::thinking(&mut context, &mut command_parser) {
-                    println!("Error: {error:?}");
+            match command_name.as_str() {
+                "attach" => {
+                    match run_attach_command(
+                        &mut command_parser,
+                        &mut image_attachment,
+                        &mut audio_attachment,
+                    ) {
+                        Ok(()) => {
+                            continue;
+                        }
+                        Err(error) => {
+                            println!("Error: {error:?}");
+                            continue;
+                        }
+                    }
                 }
-                continue;
-            }
-            _ => {
-                if command_name.starts_with('.') {
-                    println!("Unknown command \"{command_name}\"");
+                "bye" | "exit" | "quit" => {
+                    break;
+                }
+                "config" => match run_config_command(&mut command_parser) {
+                    Ok(should_restart) => {
+                        if should_restart {
+                            return Ok(true);
+                        }
+
+                        continue;
+                    }
+                    Err(error) => {
+                        println!("Error: {error:?}");
+                        continue;
+                    }
+                },
+                _ => {
+                    println!("Unknown command \".{command_name}\"");
                     continue;
                 }
             }
