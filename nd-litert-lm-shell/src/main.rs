@@ -305,7 +305,11 @@ fn main_loop() -> anyhow::Result<bool> {
     println!("Enter system message (Press Enter to skip.):");
     let system_message = read_input()?;
 
-    let backend = config.engine.backend.map(Backend::from);
+    let backend = config
+        .engine
+        .backend
+        .map(Backend::from)
+        .unwrap_or(Backend::Cpu);
     let vision_backend = config
         .engine
         .vision_backend
@@ -318,13 +322,26 @@ fn main_loop() -> anyhow::Result<bool> {
         .unwrap_or(Backend::Cpu);
     let engine_settings = EngineSettings::new(
         &model_path,
-        backend.unwrap_or(Backend::Cpu),
+        backend,
         Some(vision_backend),
         Some(audio_backend),
     )
     .context("Failed to create engine settings")?;
     engine_settings.set_max_num_tokens(32_768)?;
-    engine_settings.set_num_threads(4)?;
+    match backend {
+        Backend::Cpu => {
+            // This setting only makes sense for CPUs.
+            engine_settings.set_num_threads(4)?;
+        }
+        Backend::Gpu => {
+            // I believe this only works for GPUs.
+            engine_settings.set_enable_speculative_decoding(
+                config.engine.speculative_decoding.unwrap_or(false),
+            )?;
+        }
+        Backend::Npu => {}
+    }
+
     let engine = Engine::new(&engine_settings).context("Failed to create engine")?;
 
     let conversation_config =

@@ -9,6 +9,7 @@ use nd_litert_lm_sys::litert_lm_engine_create;
 use nd_litert_lm_sys::litert_lm_engine_delete;
 use nd_litert_lm_sys::litert_lm_engine_settings_create;
 use nd_litert_lm_sys::litert_lm_engine_settings_delete;
+use nd_litert_lm_sys::litert_lm_engine_settings_set_enable_speculative_decoding;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_max_num_tokens;
 use nd_litert_lm_sys::litert_lm_engine_settings_set_num_threads;
 use nd_litert_lm_sys::litert_lm_input_data_create;
@@ -134,6 +135,24 @@ impl EngineSettings {
         let num_threads = i32::try_from(num_threads)
             .map_err(|error| Error::custom_with_error("num_threads must be positive", error))?;
         let code = unsafe { litert_lm_engine_settings_set_num_threads(self.ptr, num_threads) };
+        if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
+            return Err(Error::last_error_clear());
+        }
+
+        Ok(())
+    }
+
+    /// Set whether speculative decoding is enabled.
+    pub fn set_enable_speculative_decoding(
+        &self,
+        enable_speculative_decoding: bool,
+    ) -> Result<(), Error> {
+        let code = unsafe {
+            litert_lm_engine_settings_set_enable_speculative_decoding(
+                self.ptr,
+                enable_speculative_decoding,
+            )
+        };
         if code != LiteRtLmStatusCode::kLiteRtLmStatusOk {
             return Err(Error::last_error_clear());
         }

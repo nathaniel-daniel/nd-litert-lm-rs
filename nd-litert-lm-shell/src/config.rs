@@ -38,6 +38,9 @@ pub struct EngineConfig {
 
     #[serde(default, rename = "audio-backend")]
     pub audio_backend: Option<EngineBackend>,
+
+    #[serde(default, rename = "speculative-decoding")]
+    pub speculative_decoding: Option<bool>,
 }
 
 #[derive(Debug, serde::Deserialize)]

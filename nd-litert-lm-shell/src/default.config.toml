@@ -18,3 +18,7 @@
 # Valid: "cpu", "gpu", "npu"
 # Default: "cpu"
 # backend = "gpu"
+
+# Whether speculative decoding is on.
+# Default: false
+# speculative-decoding = true
