@@ -72,6 +72,13 @@ fn main() {
     let out_dir = std::env::var_os("OUT_DIR").expect("Missing OUT_DIR");
     let out_dir = PathBuf::from(out_dir);
 
+    let target_os = std::env::var_os("CARGO_CFG_TARGET_OS").expect("Missing CARGO_CFG_TARGET_OS");
+
+    let target_arch = std::env::var_os("CARGO_CFG_TARGET_ARCH")
+        .expect("Missing CARGO_CFG_TARGET_ARCH")
+        .into_string()
+        .expect("CARGO_CFG_TARGET_ARCH is not unicode");
+
     let zip_path = download_zip(LITERT_LM_URL, &out_dir);
     let unzipped_path = unzip(&zip_path);
 
@@ -132,9 +139,7 @@ fn main() {
     }
     println!("cargo::rerun-if-changed={}", out_dll_path.display());
 
-    if cfg!(windows) {
-        let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").expect("Missing target arch");
-
+    if target_os == "windows" {
         let zip_path = download_zip(SHADER_COMPILER_URL, &out_dir);
         let unzipped_path = unzip(&zip_path);
 
