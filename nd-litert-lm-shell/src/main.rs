@@ -21,20 +21,17 @@ use nd_litert_lm::ConversationFunctionParameters;
 use nd_litert_lm::ConversationMessage;
 use nd_litert_lm::ConversationMessageContent;
 use nd_litert_lm::ConversationMessageRole;
-use nd_litert_lm::ConversationOptionalArgs;
 use nd_litert_lm::ConversationTool;
 use nd_litert_lm::ConversationToolProperty;
 use nd_litert_lm::Engine;
 use nd_litert_lm::EngineSettings;
 use nd_litert_lm::LogSeverity;
-use nd_litert_lm::ThinkingConfig;
 use nd_litert_lm::get_api_version;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-// const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true";
 const DEFAULT_MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
 
 fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()> {
@@ -131,11 +128,11 @@ fn run_help_command() {
         ),
         (".bye", "Exit the program."),
         (".config", "Open the config."),
-        (".disable-thinking", "Disable thinking."),
-        (".enable-thinking", "Enable thinking."),
         (".exit", "Exit the program."),
         (".help", "Get help about various commands."),
         (".thinking", "Show the current thinking settings."),
+        (".thinking enable", "Enable thinking."),
+        (".thinking disable", "Disable thinking."),
         (".thinking hide", "Hide thought process from the user."),
         (".thinking show", "Show thought process to the user."),
         (".quit", "Exit the program."),
@@ -286,13 +283,6 @@ fn main_loop() -> anyhow::Result<bool> {
     let conversation = Conversation::new(&engine, &conversation_config)
         .context("Failed to create conversation")?;
 
-    let thinking_config = ThinkingConfig::new().context("Failed to create thinking config")?;
-    let enable_thinking = config.conversation.enable_thinking.unwrap_or(true);
-    thinking_config.enable_thinking(enable_thinking)?;
-
-    let conversation_optional_args = ConversationOptionalArgs::new()?;
-    conversation_optional_args.set_thinking_config(&thinking_config)?;
-
     let mut image_attachment = None;
     let mut audio_attachment = None;
     run_help_command();
@@ -332,35 +322,9 @@ fn main_loop() -> anyhow::Result<bool> {
                     println!("Error: {error:?}");
                 }
             },
-            ".enable-thinking" => {
-                thinking_config.enable_thinking(true)?;
-                conversation_optional_args.set_thinking_config(&thinking_config)?;
-
-                println!("Thinking enabled.");
-                continue;
-            }
-            ".disable-thinking" => {
-                thinking_config.enable_thinking(false)?;
-                conversation_optional_args.set_thinking_config(&thinking_config)?;
-
-                println!("Thinking disabled.");
-                continue;
-            }
             ".help" => {
                 run_help_command();
 
-                continue;
-            }
-            ".hide-thinking" => {
-                context.show_thinking = false;
-
-                println!("Thinking will be hidden.");
-                continue;
-            }
-            ".show-thinking" => {
-                context.show_thinking = true;
-
-                println!("Thinking will be shown.");
                 continue;
             }
             ".thinking" => {
@@ -400,7 +364,7 @@ fn main_loop() -> anyhow::Result<bool> {
                     tool_calls: Vec::new(),
                     channels: HashMap::new(),
                 },
-                Some(&conversation_optional_args),
+                Some(&context.conversation_optional_args),
             )
             .context("Failed to send message")?;
 
@@ -473,7 +437,7 @@ fn main_loop() -> anyhow::Result<bool> {
                         tool_calls: Vec::new(),
                         channels: HashMap::new(),
                     },
-                    Some(&conversation_optional_args),
+                    Some(&context.conversation_optional_args),
                 )
                 .context("Failed to send message")?;
         };
