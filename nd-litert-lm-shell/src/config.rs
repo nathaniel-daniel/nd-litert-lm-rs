@@ -47,6 +47,9 @@ pub struct EngineConfig {
 pub struct ConversationConfig {
     #[serde(default, rename = "enable-thinking")]
     pub enable_thinking: Option<bool>,
+
+    #[serde(default, rename = "show-thinking")]
+    pub show_thinking: Option<bool>,
 }
 
 #[derive(Debug, serde::Deserialize)]

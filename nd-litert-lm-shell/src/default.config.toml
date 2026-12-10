@@ -28,5 +28,10 @@
 [conversation]
 # Whether to enable thinking.
 # Valid: true, false
-# Default: false
+# Default: true
 # enable-thinking = false
+
+# Whether to show thinking.
+# Valid: true, false
+# Default: false
+# show-thinking = false

@@ -360,7 +360,7 @@ fn main_loop() -> anyhow::Result<bool> {
     let conversation_optional_args = ConversationOptionalArgs::new()?;
     conversation_optional_args.set_thinking_config(&thinking_config)?;
 
-    let mut show_thinking = false;
+    let mut show_thinking = config.conversation.show_thinking.unwrap_or(false);
     let mut image_attachment = None;
     let mut audio_attachment = None;
     run_help_command();
