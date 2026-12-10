@@ -335,9 +335,8 @@ fn main_loop() -> anyhow::Result<bool> {
         }
         Backend::Gpu => {
             // I believe this only works for GPUs.
-            engine_settings.set_enable_speculative_decoding(
-                config.engine.speculative_decoding.unwrap_or(false),
-            )?;
+            let speculative_decoding = config.engine.speculative_decoding.unwrap_or(false);
+            engine_settings.set_enable_speculative_decoding(speculative_decoding)?;
         }
         Backend::Npu => {}
     }
@@ -355,7 +354,8 @@ fn main_loop() -> anyhow::Result<bool> {
         .context("Failed to create conversation")?;
 
     let thinking_config = ThinkingConfig::new().context("Failed to create thinking config")?;
-    thinking_config.enable_thinking(true)?;
+    let enable_thinking = config.conversation.enable_thinking.unwrap_or(true);
+    thinking_config.enable_thinking(enable_thinking)?;
 
     let conversation_optional_args = ConversationOptionalArgs::new()?;
     conversation_optional_args.set_thinking_config(&thinking_config)?;

@@ -20,5 +20,13 @@
 # backend = "gpu"
 
 # Whether speculative decoding is on.
+# Valid: true, false
 # Default: false
 # speculative-decoding = true
+
+# Conversation default settings
+[conversation]
+# Whether to enable thinking.
+# Valid: true, false
+# Default: false
+# enable-thinking = false

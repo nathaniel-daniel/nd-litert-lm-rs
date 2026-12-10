@@ -43,10 +43,19 @@ pub struct EngineConfig {
     pub speculative_decoding: Option<bool>,
 }
 
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct ConversationConfig {
+    #[serde(default, rename = "enable-thinking")]
+    pub enable_thinking: Option<bool>,
+}
+
 #[derive(Debug, serde::Deserialize)]
 pub struct Config {
     #[serde(default)]
     pub engine: EngineConfig,
+
+    #[serde(default)]
+    pub conversation: ConversationConfig,
 }
 
 impl Config {
