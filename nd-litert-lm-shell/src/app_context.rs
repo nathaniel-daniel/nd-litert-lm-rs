@@ -1,7 +1,5 @@
 use crate::Config;
 use anyhow::Context;
-use nd_litert_lm::ConversationOptionalArgs;
-use nd_litert_lm::ThinkingConfig;
 
 #[derive(Debug)]
 pub struct CommandParser<'a> {
