@@ -77,40 +77,18 @@ impl<'a> CommandParser<'a> {
 }
 
 pub struct AppContext {
-    pub conversation_optional_args: ConversationOptionalArgs,
-    pub thinking_config: ThinkingConfig,
-
-    pub show_thinking: bool,
-
     pub enable_thinking: bool,
+    pub show_thinking: bool,
 }
 
 impl AppContext {
     pub fn new(config: &Config) -> anyhow::Result<Self> {
-        let conversation_optional_args = ConversationOptionalArgs::new()?;
-        let thinking_config = ThinkingConfig::new()?;
-
+        let enable_thinking = config.conversation.enable_thinking.unwrap_or(true);
         let show_thinking = config.conversation.show_thinking.unwrap_or(false);
 
-        let enable_thinking = config.conversation.enable_thinking.unwrap_or(true);
-        thinking_config.enable_thinking(enable_thinking)?;
-        conversation_optional_args.set_thinking_config(&thinking_config)?;
-
         Ok(AppContext {
-            conversation_optional_args,
-            show_thinking,
-
             enable_thinking,
-            thinking_config,
+            show_thinking,
         })
-    }
-
-    pub fn enable_thinking(&mut self, enabled: bool) -> anyhow::Result<()> {
-        self.enable_thinking = enabled;
-        self.thinking_config.enable_thinking(enabled)?;
-        self.conversation_optional_args
-            .set_thinking_config(&self.thinking_config)?;
-
-        Ok(())
     }
 }

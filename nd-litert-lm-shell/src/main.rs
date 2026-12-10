@@ -131,8 +131,6 @@ fn run_help_command() {
         (".exit", "Exit the program."),
         (".help", "Get help about various commands."),
         (".thinking", "Show the current thinking settings."),
-        (".thinking enable", "Enable thinking."),
-        (".thinking disable", "Disable thinking."),
         (".thinking hide", "Hide thought process from the user."),
         (".thinking show", "Show thought process to the user."),
         (".quit", "Exit the program."),
@@ -364,7 +362,7 @@ fn main_loop() -> anyhow::Result<bool> {
                     tool_calls: Vec::new(),
                     channels: HashMap::new(),
                 },
-                Some(&context.conversation_optional_args),
+                None,
             )
             .context("Failed to send message")?;
 
@@ -437,7 +435,7 @@ fn main_loop() -> anyhow::Result<bool> {
                         tool_calls: Vec::new(),
                         channels: HashMap::new(),
                     },
-                    Some(&context.conversation_optional_args),
+                    None,
                 )
                 .context("Failed to send message")?;
         };
