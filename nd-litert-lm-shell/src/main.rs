@@ -1,8 +1,12 @@
+mod app_context;
+mod commands;
 mod config;
 mod tools;
 mod util;
 
-use self::config::Config;
+use crate::app_context::AppContext;
+use crate::app_context::CommandParser;
+use crate::config::Config;
 use crate::util::get_app_paths;
 use crate::util::get_file_name_from_url;
 use crate::util::read_input;
@@ -131,87 +135,15 @@ fn run_help_command() {
         (".enable-thinking", "Enable thinking."),
         (".exit", "Exit the program."),
         (".help", "Get help about various commands."),
-        (".hide-thinking", "Hide thought process from the user."),
-        (".show-thinking", "Show thought process to the user."),
+        (".thinking", "Show the current thinking settings."),
+        (".thinking hide", "Hide thought process from the user."),
+        (".thinking show", "Show thought process to the user."),
         (".quit", "Exit the program."),
     ];
 
     println!("Help");
     for (name, desc) in command_info {
         println!("{name}: {desc}");
-    }
-}
-
-#[derive(Debug)]
-struct CommandParser<'a> {
-    text: &'a str,
-}
-
-impl<'a> CommandParser<'a> {
-    fn new(text: &'a str) -> Self {
-        let text = text.trim();
-        Self { text }
-    }
-
-    fn advance(&mut self, n: usize) {
-        self.text = &self.text[n..];
-    }
-
-    fn read_word(&mut self) -> Option<&'a str> {
-        if self.text.is_empty() {
-            return None;
-        }
-
-        let optional_arg = self.text.split_once(' ');
-        let arg = match optional_arg {
-            Some((head, tail)) => {
-                self.text = tail;
-                head
-            }
-            None => std::mem::take(&mut self.text),
-        };
-
-        Some(arg)
-    }
-
-    fn next_command(&mut self) -> Option<&'a str> {
-        self.text = self.text.trim();
-        self.read_word()
-    }
-
-    fn next_arg(&mut self) -> anyhow::Result<Option<&'a str>> {
-        loop {
-            self.text = self.text.trim();
-
-            if self.text.is_empty() {
-                return Ok(None);
-            }
-
-            if self.text.starts_with('"') {
-                let mut end_index = None;
-
-                for (index, ch) in self.text.char_indices().skip(1) {
-                    if ch == '"' {
-                        // Index should be non-inclusive for indexing.
-                        end_index = Some(index + 1);
-                        break;
-                    }
-                }
-                let end_index = end_index.context("Unpaired \" in argument")?;
-                let arg = &self.text[..end_index];
-                self.advance(arg.len());
-
-                return Ok(Some(&arg[1..end_index - 1]));
-            }
-
-            let arg = match self.read_word() {
-                Some(arg) => arg,
-                None => return Ok(None),
-            };
-            if !arg.is_empty() {
-                return Ok(Some(arg));
-            }
-        }
     }
 }
 
@@ -277,6 +209,7 @@ fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
 
 fn main_loop() -> anyhow::Result<bool> {
     let config = Config::load()?;
+    let mut context = AppContext::new(&config)?;
 
     let api_version = get_api_version().context("Failed to get api version")?;
     println!("Lite-RT-LM Version: {api_version}");
@@ -360,7 +293,6 @@ fn main_loop() -> anyhow::Result<bool> {
     let conversation_optional_args = ConversationOptionalArgs::new()?;
     conversation_optional_args.set_thinking_config(&thinking_config)?;
 
-    let mut show_thinking = config.conversation.show_thinking.unwrap_or(false);
     let mut image_attachment = None;
     let mut audio_attachment = None;
     run_help_command();
@@ -420,15 +352,21 @@ fn main_loop() -> anyhow::Result<bool> {
                 continue;
             }
             ".hide-thinking" => {
-                show_thinking = false;
+                context.show_thinking = false;
 
                 println!("Thinking will be hidden.");
                 continue;
             }
             ".show-thinking" => {
-                show_thinking = true;
+                context.show_thinking = true;
 
                 println!("Thinking will be shown.");
+                continue;
+            }
+            ".thinking" => {
+                if let Err(error) = self::commands::thinking(&mut context, &mut command_parser) {
+                    println!("Error: {error:?}");
+                }
                 continue;
             }
             _ => {
@@ -469,7 +407,7 @@ fn main_loop() -> anyhow::Result<bool> {
         let parsed = loop {
             let parsed = response.get_string_parsed()?;
             if let Some(channel) = parsed.channels.get("thought")
-                && show_thinking
+                && context.show_thinking
             {
                 println!("<< {channel}");
             }
@@ -505,7 +443,7 @@ fn main_loop() -> anyhow::Result<bool> {
                     _ => bail!("Unknown tool \"{tool_name}\""),
                 };
 
-                if show_thinking {
+                if context.show_thinking {
                     let response_json = serde_json::to_string(&response)?;
 
                     print!("<< {}", tool_call.name);
