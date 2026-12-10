@@ -6,6 +6,8 @@ mod util;
 
 use crate::app_context::AppContext;
 use crate::app_context::CommandParser;
+use crate::commands::CommandAction;
+use crate::commands::CommandFunc;
 use crate::config::Config;
 use crate::util::get_app_paths;
 use crate::util::get_file_name_from_url;
@@ -61,64 +63,6 @@ fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()>
     std::fs::rename(temp_path, path)?;
 
     Ok(())
-}
-
-fn run_attach_command(
-    command_parser: &mut CommandParser,
-    image_attachment: &mut Option<Vec<u8>>,
-    audio_attachment: &mut Option<Vec<u8>>,
-) -> anyhow::Result<()> {
-    if image_attachment.is_some() {
-        bail!("An image is already attached");
-    }
-
-    let path = command_parser.next_arg()?.context(".attach needs a path")?;
-    let extension = path
-        .rsplit_once('.')
-        .map(|(_head, tail)| tail)
-        .with_context(|| format!("Path \"{path}\" is missing an extension"))?
-        .to_lowercase();
-
-    match extension.as_str() {
-        "jpg" | "jpeg" | "png" => {
-            let data = std::fs::read(path).with_context(|| format!("Failed to read \"{path}\""))?;
-            *image_attachment = Some(data);
-
-            println!("Attached \"{path}\" as an image.");
-        }
-        // TODO: Add support for OGG by converting to WAV.
-        "mp3" | "wav" => {
-            let data = std::fs::read(path).with_context(|| format!("Failed to read \"{path}\""))?;
-            *audio_attachment = Some(data);
-
-            println!("Attached \"{path}\" as audio.");
-        }
-        extension => {
-            bail!("Unknown extension \"{extension}\"");
-        }
-    }
-
-    Ok(())
-}
-
-fn run_config_command(command_parser: &mut CommandParser) -> anyhow::Result<bool> {
-    let arg = command_parser.next_arg()?;
-    match arg {
-        Some("edit") | None => {
-            let app_paths = get_app_paths()?;
-            let config = app_paths.data_dir.join("config.toml");
-            opener::open(config)?;
-
-            println!("Changes require a restart.");
-            println!("Restart? [Y/N]");
-            let yes = read_input_yn()?;
-
-            Ok(yes)
-        }
-        Some(arg) => {
-            bail!("Unknown arg \"{arg}\"");
-        }
-    }
 }
 
 fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
@@ -181,8 +125,6 @@ fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
     Ok(())
 }
 
-type CommandFunc = for<'a> fn(&'a mut AppContext, &'a mut CommandParser<'a>) -> anyhow::Result<()>;
-
 struct CommandRegistry {
     commands: HashMap<&'static str, CommandFunc>,
 }
@@ -213,6 +155,9 @@ fn main_loop() -> anyhow::Result<bool> {
     let mut context = AppContext::new(&config)?;
 
     let mut command_registry = CommandRegistry::new();
+    command_registry.add_command(&["attach"], crate::commands::attach)?;
+    command_registry.add_command(&["bye", "exit", "quit"], crate::commands::bye)?;
+    command_registry.add_command(&["config"], crate::commands::config)?;
     command_registry.add_command(&["help"], crate::commands::help)?;
     command_registry.add_command(&["thinking"], crate::commands::thinking)?;
 
@@ -294,8 +239,6 @@ fn main_loop() -> anyhow::Result<bool> {
     let conversation = Conversation::new(&engine, &conversation_config)
         .context("Failed to create conversation")?;
 
-    let mut image_attachment = None;
-    let mut audio_attachment = None;
     crate::commands::help(&mut context, &mut CommandParser::new(""))?;
     loop {
         print!("> ");
@@ -311,63 +254,35 @@ fn main_loop() -> anyhow::Result<bool> {
 
             if let Some(command) = command_registry.get_command(&command_name) {
                 match command(&mut context, &mut command_parser) {
-                    Ok(()) => {
+                    Ok(CommandAction::Continue) => {
                         continue;
+                    }
+                    Ok(CommandAction::Exit) => {
+                        break;
+                    }
+                    Ok(CommandAction::Restart) => {
+                        // TODO: Remove variant
+                        return Ok(true);
                     }
                     Err(error) => {
                         println!("Error: {error:?}");
                         continue;
                     }
                 }
-            }
-
-            match command_name.as_str() {
-                "attach" => {
-                    match run_attach_command(
-                        &mut command_parser,
-                        &mut image_attachment,
-                        &mut audio_attachment,
-                    ) {
-                        Ok(()) => {
-                            continue;
-                        }
-                        Err(error) => {
-                            println!("Error: {error:?}");
-                            continue;
-                        }
-                    }
-                }
-                "bye" | "exit" | "quit" => {
-                    break;
-                }
-                "config" => match run_config_command(&mut command_parser) {
-                    Ok(should_restart) => {
-                        if should_restart {
-                            return Ok(true);
-                        }
-
-                        continue;
-                    }
-                    Err(error) => {
-                        println!("Error: {error:?}");
-                        continue;
-                    }
-                },
-                _ => {
-                    println!("Unknown command \".{command_name}\"");
-                    continue;
-                }
+            } else {
+                println!("Unknown command \".{command_name}\"");
+                continue;
             }
         }
 
         let mut content = Vec::with_capacity(3);
-        if let Some(image) = image_attachment.take() {
+        if let Some(image) = context.image_attachment.take() {
             content.push(ConversationMessageContent::Image {
                 blob: Some(image),
                 path: None,
             });
         }
-        if let Some(audio) = audio_attachment.take() {
+        if let Some(audio) = context.audio_attachment.take() {
             content.push(ConversationMessageContent::Audio {
                 blob: Some(audio),
                 path: None,

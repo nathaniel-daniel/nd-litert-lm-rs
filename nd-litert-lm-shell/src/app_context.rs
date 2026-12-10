@@ -77,6 +77,8 @@ impl<'a> CommandParser<'a> {
 pub struct AppContext {
     pub enable_thinking: bool,
     pub show_thinking: bool,
+    pub image_attachment: Option<Vec<u8>>,
+    pub audio_attachment: Option<Vec<u8>>,
 }
 
 impl AppContext {
@@ -87,6 +89,8 @@ impl AppContext {
         Ok(AppContext {
             enable_thinking,
             show_thinking,
+            image_attachment: None,
+            audio_attachment: None,
         })
     }
 }
