@@ -1,8 +1,14 @@
+mod app_context;
+mod commands;
 mod config;
 mod tools;
 mod util;
 
-use self::config::Config;
+use crate::app_context::AppContext;
+use crate::app_context::CommandParser;
+use crate::commands::CommandAction;
+use crate::commands::CommandFunc;
+use crate::config::Config;
 use crate::util::get_app_paths;
 use crate::util::get_file_name_from_url;
 use crate::util::read_input;
@@ -17,7 +23,6 @@ use nd_litert_lm::ConversationFunctionParameters;
 use nd_litert_lm::ConversationMessage;
 use nd_litert_lm::ConversationMessageContent;
 use nd_litert_lm::ConversationMessageRole;
-use nd_litert_lm::ConversationOptionalArgs;
 use nd_litert_lm::ConversationTool;
 use nd_litert_lm::ConversationToolProperty;
 use nd_litert_lm::Engine;
@@ -30,8 +35,7 @@ use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 
-// const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm?download=true";
-const MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
+const DEFAULT_MODEL_URL: &str = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true";
 
 fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()> {
     let path = path.as_ref();
@@ -59,160 +63,6 @@ fn download_to_path_cli(url: &str, path: impl AsRef<Path>) -> anyhow::Result<()>
     std::fs::rename(temp_path, path)?;
 
     Ok(())
-}
-
-fn run_attach_command(
-    command_parser: &mut CommandParser,
-    image_attachment: &mut Option<Vec<u8>>,
-    audio_attachment: &mut Option<Vec<u8>>,
-) -> anyhow::Result<()> {
-    if image_attachment.is_some() {
-        bail!("An image is already attached");
-    }
-
-    let path = command_parser.next_arg()?.context(".attach needs a path")?;
-    let extension = path
-        .rsplit_once('.')
-        .map(|(_head, tail)| tail)
-        .with_context(|| format!("Path \"{path}\" is missing an extension"))?
-        .to_lowercase();
-
-    match extension.as_str() {
-        "jpg" | "jpeg" | "png" => {
-            let data = std::fs::read(path).with_context(|| format!("Failed to read \"{path}\""))?;
-            *image_attachment = Some(data);
-
-            println!("Attached \"{path}\" as an image.");
-        }
-        // TODO: Add support for OGG by converting to WAV.
-        "mp3" | "wav" => {
-            let data = std::fs::read(path).with_context(|| format!("Failed to read \"{path}\""))?;
-            *audio_attachment = Some(data);
-
-            println!("Attached \"{path}\" as audio.");
-        }
-        extension => {
-            bail!("Unknown extension \"{extension}\"");
-        }
-    }
-
-    Ok(())
-}
-
-fn run_config_command(command_parser: &mut CommandParser) -> anyhow::Result<bool> {
-    let arg = command_parser.next_arg()?;
-    match arg {
-        Some("edit") | None => {
-            let app_paths = get_app_paths()?;
-            let config = app_paths.data_dir.join("config.toml");
-            opener::open(config)?;
-
-            println!("Changes require a restart.");
-            println!("Restart? [Y/N]");
-            let yes = read_input_yn()?;
-
-            Ok(yes)
-        }
-        Some(arg) => {
-            bail!("Unknown arg \"{arg}\"");
-        }
-    }
-}
-
-fn run_help_command() {
-    let command_info = [
-        (
-            ".attach <path>",
-            "Attach an image or audio to the next chat.",
-        ),
-        (".bye", "Exit the program."),
-        (".config", "Open the config."),
-        (".disable-thinking", "Disable thinking."),
-        (".enable-thinking", "Enable thinking."),
-        (".exit", "Exit the program."),
-        (".help", "Get help about various commands."),
-        (".hide-thinking", "Hide thought process from the user."),
-        (".show-thinking", "Show thought process to the user."),
-        (".quit", "Exit the program."),
-    ];
-
-    println!("Help");
-    for (name, desc) in command_info {
-        println!("{name}: {desc}");
-    }
-}
-
-#[derive(Debug)]
-struct CommandParser<'a> {
-    text: &'a str,
-}
-
-impl<'a> CommandParser<'a> {
-    fn new(text: &'a str) -> Self {
-        let text = text.trim();
-        Self { text }
-    }
-
-    fn advance(&mut self, n: usize) {
-        self.text = &self.text[n..];
-    }
-
-    fn read_word(&mut self) -> Option<&'a str> {
-        if self.text.is_empty() {
-            return None;
-        }
-
-        let optional_arg = self.text.split_once(' ');
-        let arg = match optional_arg {
-            Some((head, tail)) => {
-                self.text = tail;
-                head
-            }
-            None => std::mem::take(&mut self.text),
-        };
-
-        Some(arg)
-    }
-
-    fn next_command(&mut self) -> Option<&'a str> {
-        self.text = self.text.trim();
-        self.read_word()
-    }
-
-    fn next_arg(&mut self) -> anyhow::Result<Option<&'a str>> {
-        loop {
-            self.text = self.text.trim();
-
-            if self.text.is_empty() {
-                return Ok(None);
-            }
-
-            if self.text.starts_with('"') {
-                let mut end_index = None;
-
-                for (index, ch) in self.text.char_indices().skip(1) {
-                    if ch == '"' {
-                        // Index should be non-inclusive for indexing.
-                        end_index = Some(index + 1);
-                        break;
-                    }
-                }
-                let end_index = end_index.context("Unpaired \" in argument")?;
-                let arg = &self.text[..end_index];
-                self.advance(arg.len());
-
-                return Ok(Some(&arg[1..end_index - 1]));
-            }
-
-            let arg = match self.read_word() {
-                Some(arg) => arg,
-                None => return Ok(None),
-            };
-            if !arg.is_empty() {
-                return Ok(Some(arg));
-            }
-        }
-    }
 }
 
 fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
@@ -275,15 +125,53 @@ fn set_tools(conversation_config: &ConversationConfig) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn main() -> anyhow::Result<()> {
+struct CommandRegistry {
+    commands: HashMap<&'static str, CommandFunc>,
+}
+
+impl CommandRegistry {
+    fn new() -> Self {
+        Self {
+            commands: HashMap::new(),
+        }
+    }
+
+    fn add_command(&mut self, names: &[&'static str], func: CommandFunc) -> anyhow::Result<()> {
+        for name in names {
+            ensure!(name.chars().all(|c| c.is_lowercase()));
+            let old_command = self.commands.insert(name, func);
+            ensure!(old_command.is_none());
+        }
+        Ok(())
+    }
+
+    fn get_command(&self, name: &str) -> Option<CommandFunc> {
+        self.commands.get(name).copied()
+    }
+}
+
+fn main_loop() -> anyhow::Result<bool> {
     let config = Config::load()?;
+    let mut context = AppContext::new(&config)?;
+
+    let mut command_registry = CommandRegistry::new();
+    command_registry.add_command(&["attach"], crate::commands::attach)?;
+    command_registry.add_command(&["bye", "exit", "quit"], crate::commands::bye)?;
+    command_registry.add_command(&["config"], crate::commands::config)?;
+    command_registry.add_command(&["help"], crate::commands::help)?;
+    command_registry.add_command(&["thinking"], crate::commands::thinking)?;
 
     let api_version = get_api_version().context("Failed to get api version")?;
     println!("Lite-RT-LM Version: {api_version}");
     nd_litert_lm::set_min_log_level(LogSeverity::Silent)?;
 
+    let model_url = config
+        .engine
+        .model_url
+        .as_deref()
+        .unwrap_or(DEFAULT_MODEL_URL);
     let app_paths = get_app_paths()?;
-    let model_file_name = get_file_name_from_url(MODEL_URL)?;
+    let model_file_name = get_file_name_from_url(model_url)?;
     let model_path = app_paths.cache_dir.join(&model_file_name);
     if !model_path.try_exists()? {
         println!("Model \"{model_file_name}\" has not been downloaded yet.");
@@ -291,16 +179,20 @@ fn main() -> anyhow::Result<()> {
         let yes = read_input_yn()?;
         if !yes {
             println!("Exiting...");
-            return Ok(());
+            return Ok(false);
         }
 
-        download_to_path_cli(MODEL_URL, &model_path).context("Failed to download model")?;
+        download_to_path_cli(model_url, &model_path).context("Failed to download model")?;
     }
 
     println!("Enter system message (Press Enter to skip.):");
     let system_message = read_input()?;
 
-    let backend = config.engine.backend.map(Backend::from);
+    let backend = config
+        .engine
+        .backend
+        .map(Backend::from)
+        .unwrap_or(Backend::Cpu);
     let vision_backend = config
         .engine
         .vision_backend
@@ -313,13 +205,25 @@ fn main() -> anyhow::Result<()> {
         .unwrap_or(Backend::Cpu);
     let engine_settings = EngineSettings::new(
         &model_path,
-        backend.unwrap_or(Backend::Cpu),
+        backend,
         Some(vision_backend),
         Some(audio_backend),
     )
     .context("Failed to create engine settings")?;
     engine_settings.set_max_num_tokens(32_768)?;
-    engine_settings.set_num_threads(4)?;
+    match backend {
+        Backend::Cpu => {
+            // This setting only makes sense for CPUs.
+            engine_settings.set_num_threads(4)?;
+        }
+        Backend::Gpu => {
+            // I believe this only works for GPUs.
+            let speculative_decoding = config.engine.speculative_decoding.unwrap_or(false);
+            engine_settings.set_enable_speculative_decoding(speculative_decoding)?;
+        }
+        Backend::Npu => {}
+    }
+
     let engine = Engine::new(&engine_settings).context("Failed to create engine")?;
 
     let conversation_config =
@@ -328,98 +232,57 @@ fn main() -> anyhow::Result<()> {
         conversation_config.set_system_message(system_message.as_str())?;
         println!("System prompt set.");
     }
+    let thinking_config = ThinkingConfig::new()?;
+    thinking_config.enable_thinking(context.enable_thinking)?;
+    conversation_config.set_thinking_config(&thinking_config)?;
     set_tools(&conversation_config)?;
     let conversation = Conversation::new(&engine, &conversation_config)
         .context("Failed to create conversation")?;
 
-    let thinking_config = ThinkingConfig::new().context("Failed to create thinking config")?;
-    thinking_config.enable_thinking(true)?;
-
-    let conversation_optional_args = ConversationOptionalArgs::new()?;
-    conversation_optional_args.set_thinking_config(&thinking_config)?;
-
-    let mut show_thinking = false;
-    let mut image_attachment = None;
-    let mut audio_attachment = None;
-    run_help_command();
+    crate::commands::help(&mut context, &mut CommandParser::new(""))?;
     loop {
         print!("> ");
         std::io::stdout().flush()?;
         let input = read_input()?;
-        let mut command_parser = CommandParser::new(input.trim());
-        let command_name = command_parser.next_command().unwrap_or("").to_lowercase();
-        match command_name.as_str() {
-            ".attach" => {
-                match run_attach_command(
-                    &mut command_parser,
-                    &mut image_attachment,
-                    &mut audio_attachment,
-                ) {
-                    Ok(()) => {}
+
+        if let Some(input) = input.trim().strip_prefix('.') {
+            let mut command_parser = CommandParser::new(input);
+            let command_name = command_parser
+                .next_command()
+                .context("Missing command name")?
+                .to_lowercase();
+
+            if let Some(command) = command_registry.get_command(&command_name) {
+                match command(&mut context, &mut command_parser) {
+                    Ok(CommandAction::Continue) => {
+                        continue;
+                    }
+                    Ok(CommandAction::Exit) => {
+                        break;
+                    }
+                    Ok(CommandAction::Restart) => {
+                        // TODO: Remove variant
+                        return Ok(true);
+                    }
                     Err(error) => {
                         println!("Error: {error:?}");
-                    }
-                }
-
-                continue;
-            }
-            ".bye" | ".exit" | ".quit" => {
-                break;
-            }
-            ".config" => match run_config_command(&mut command_parser) {
-                Ok(should_exit) => {
-                    if should_exit {
-                        break;
-                    } else {
                         continue;
                     }
                 }
-                Err(error) => {
-                    println!("Error: {error:?}");
-                }
-            },
-            ".enable-thinking" => {
-                thinking_config.enable_thinking(true)?;
-                conversation_optional_args.set_thinking_config(&thinking_config)?;
-
-                println!("Thinking enabled.");
+            } else {
+                println!("Unknown command \".{command_name}\"");
                 continue;
             }
-            ".disable-thinking" => {
-                thinking_config.enable_thinking(false)?;
-                conversation_optional_args.set_thinking_config(&thinking_config)?;
-
-                println!("Thinking disabled.");
-                continue;
-            }
-            ".help" => {
-                run_help_command();
-
-                continue;
-            }
-            ".hide-thinking" => {
-                show_thinking = false;
-
-                println!("Thinking will be hidden.");
-                continue;
-            }
-            ".show-thinking" => {
-                show_thinking = true;
-
-                println!("Thinking will be shown.");
-                continue;
-            }
-            _ => {}
         }
 
         let mut content = Vec::with_capacity(3);
-        if let Some(image) = image_attachment.take() {
+        if let Some(image) = context.image_attachment.take() {
             content.push(ConversationMessageContent::Image {
                 blob: Some(image),
                 path: None,
             });
         }
-        if let Some(audio) = audio_attachment.take() {
+        if let Some(audio) = context.audio_attachment.take() {
             content.push(ConversationMessageContent::Audio {
                 blob: Some(audio),
                 path: None,
@@ -435,14 +298,14 @@ fn main() -> anyhow::Result<()> {
                     tool_calls: Vec::new(),
                     channels: HashMap::new(),
                 },
-                Some(&conversation_optional_args),
+                None,
             )
             .context("Failed to send message")?;
 
         let parsed = loop {
             let parsed = response.get_string_parsed()?;
             if let Some(channel) = parsed.channels.get("thought")
-                && show_thinking
+                && context.show_thinking
             {
                 println!("<< {channel}");
             }
@@ -478,7 +341,7 @@ fn main() -> anyhow::Result<()> {
                     _ => bail!("Unknown tool \"{tool_name}\""),
                 };
 
-                if show_thinking {
+                if context.show_thinking {
                     let response_json = serde_json::to_string(&response)?;
 
                     print!("<< {}", tool_call.name);
@@ -508,7 +371,7 @@ fn main() -> anyhow::Result<()> {
                         tool_calls: Vec::new(),
                         channels: HashMap::new(),
                     },
-                    Some(&conversation_optional_args),
+                    None,
                 )
                 .context("Failed to send message")?;
         };
@@ -530,6 +393,17 @@ fn main() -> anyhow::Result<()> {
         }
     }
     println!("Exiting...");
+
+    Ok(false)
+}
+
+fn main() -> anyhow::Result<()> {
+    loop {
+        let restart = main_loop()?;
+        if !restart {
+            break;
+        }
+    }
 
     Ok(())
 }

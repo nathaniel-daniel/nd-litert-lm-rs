@@ -1,16 +1,37 @@
 # Engine settings
 [engine]
+# The model url to use.
+# Default: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true"
+# model-url = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm?download=true"
+
 # The model backend.
-# Valid: "cpu", "gpu"
+# Valid: "cpu", "gpu", "npu"
 # Default: "cpu"
 # backend = "gpu"
 
 # The vision backend.
-# Valid: "cpu", "gpu"
+# Valid: "cpu", "gpu", "npu"
 # Default: "cpu"
 # backend = "gpu"
 
 # The audio backend.
-# Valid: "cpu", "gpu"
+# Valid: "cpu", "gpu", "npu"
 # Default: "cpu"
 # backend = "gpu"
+
+# Whether speculative decoding is on.
+# Valid: true, false
+# Default: false
+# speculative-decoding = true
+
+# Conversation default settings
+[conversation]
+# Whether to enable thinking.
+# Valid: true, false
+# Default: true
+# enable-thinking = false
+
+# Whether to show thinking.
+# Valid: true, false
+# Default: false
+# show-thinking = false
