@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DEFAULT_MODEL_URL"],"fn":["download_to_path_cli","main","main_loop","set_tools"],"mod":["app_context","commands","config","tools","util"],"struct":["CommandRegistry"]};

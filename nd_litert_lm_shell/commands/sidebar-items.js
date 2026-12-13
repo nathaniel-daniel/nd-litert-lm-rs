@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["CommandAction"],"fn":["attach","bye","config","help","thinking"],"type":["CommandFunc"]};
